@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>중대재해 ZERO 현황판</title>
+    <!-- Firebase SDK (클라우드 DB 라이브러리) -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <style>
+        html, body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            background-color: #0b132b;
+            color: #ffffff;
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        * { box-sizing: border-box; }
+
+        .dashboard-container {
+            width: 98vw;
+            height: 96vh;
+            max-width: 1366px;
+            max-height: 768px;
+            padding: 25px 35px;
+            background: linear-gradient(145deg, #1c2541, #0b132b);
+            border: 4px solid #3a506b;
+            border-radius: 20px;
+            box-shadow: 0 0 50px rgba(0, 0, 0, 0.8);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .header {
+            text-align: center;
+            border-bottom: 3px solid #48cae4;
+            padding-bottom: 10px;
+        }
+
+        .header h1 {
+            font-size: 3.2vw;
+            font-weight: 900;
+            letter-spacing: 4px;
+            color: #5bc0be;
+            text-shadow: 0 0 20px rgba(91, 192, 190, 0.5);
+            margin: 0;
+        }
+
+        .header p {
+            font-size: 1.4vw;
+            color: #f72585;
+            font-weight: 700;
+            margin-top: 5px;
+        }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-top: 10px;
+        }
+
+        .card {
+            background: #1c2541;
+            border: 2px solid #3a506b;
+            border-radius: 15px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .card-title {
+            font-size: 1.3vw;
+            color: #90e0ef;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        input[type="date"], input[type="number"] {
+            background-color: #0b132b;
+            border: 2px solid #48cae4;
+            color: #ffffff;
+            font-size: 1.6vw;
+            font-weight: bold;
+            padding: 5px 10px;
+            border-radius: 8px;
+            text-align: center;
+            width: 90%;
+            outline: none;
+        }
+
+        input[type="date"]::-webkit-calendar-picker-indicator {
+            filter: invert(1);
+            cursor: pointer;
+        }
+
+        .date-display {
+            font-size: 1.8vw;
+            font-weight: bold;
+            color: #ffffff;
+        }
+
+        .main-card {
+            grid-column: span 3;
+            background: linear-gradient(135deg, #0d3b66 0%, #001220 100%);
+            border: 3px solid #00f5d4;
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 0 30px rgba(0, 245, 212, 0.2);
+            text-align: center;
+        }
+
+        .main-title {
+            font-size: 2vw;
+            color: #00f5d4;
+            font-weight: 800;
+            margin-bottom: 5px;
+        }
+
+        .counter {
+            font-size: 7.5vw;
+            font-weight: 900;
+            color: #70e000;
+            text-shadow: 0 0 30px rgba(112, 224, 0, 0.6);
+            font-family: 'Courier New', Courier, monospace;
+            line-height: 1;
+        }
+
+        .counter-unit {
+            font-size: 3vw;
+            color: #ffffff;
+            margin-left: 10px;
+        }
+
+        .progress-text {
+            font-size: 1.5vw;
+            color: #caf0f8;
+            margin-top: 10px;
+            font-weight: 600;
+        }
+
+        .footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-top: 1px solid #3a506b;
+            padding-top: 10px;
+            font-size: 1.2vw;
+            color: #8d99ae;
+        }
+
+        .safety-first {
+            color: #ffb703;
+            font-weight: 800;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="dashboard-container">
+        <div class="header">
+            <h1>중대재해 ZERO 현황판</h1>
+            <p>SAFETY FIRST • 안전한 사업장이 최고의 경쟁력입니다</p>
+        </div>
+
+        <div class="grid-container">
+            <div class="card">
+                <div class="card-title">📅 오늘 날짜 (KST)</div>
+                <div class="date-display" id="todayDisplay">-</div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">🚩 무재해 시작일 (기준일)</div>
+                <input type="date" id="baseDateInput" onchange="updateDataToCloud()">
+            </div>
+
+            <div class="card">
+                <div class="card-title">🎯 무재해 목표 (일)</div>
+                <input type="number" id="targetDaysInput" value="365" min="1" oninput="updateDataToCloud()">
+            </div>
+
+            <div class="card main-card">
+                <div class="main-title">무재해 달성 기록</div>
+                <div>
+                    <span class="counter" id="elapsedDaysDisplay">0</span>
+                    <span class="counter-unit">일</span>
+                </div>
+                <div class="progress-text" id="progressDisplay">목표 달성률: 0%</div>
+            </div>
+        </div>
+
+        <div class="footer">
+            <span>자율안전 보건관리 체계 확립</span>
+            <span class="safety-first">오늘도 안전하게 무재해 달성!</span>
+            <span id="currentTimeDisplay">00:00:00</span>
+        </div>
+    </div>
+
+    <script>
+        // ★ [1단계에서 얻은 본인의 파이어베이스 키로 교체하세요]
+        const firebaseConfig = {
+            apiKey: "AIzaSyDsAqcvo688J3kml3JQu-0HbFmPsh5DyJE",
+            authDomain: "ihsafe01.firebaseapp.com",
+            databaseURL: "https://ihsafe01-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "ihsafe01",
+            storageBucket: "ihsafe01.firebasestorage.app",
+            messagingSenderId: "1000721367539",
+            appId: "1:1000721367539:web:b1bc53583d3f0307cfd286",
+            measurementId: "G-Y41KSG45SQ"
+        };
+
+        // 파이어베이스 초기화
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+        const safetyRef = database.ref('safetyData');
+
+        function getKSTParts() {
+            const now = new Date();
+            const formatter = new Intl.DateTimeFormat('ko-KR', {
+                timeZone: 'Asia/Seoul',
+                year: 'numeric', month: '2-digit', day: '2-digit',
+                weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+            });
+
+            const parts = formatter.formatToParts(now);
+            const kst = {};
+            parts.forEach(p => kst[p.type] = p.value);
+
+            return {
+                year: parseInt(kst.year), month: parseInt(kst.month), day: parseInt(kst.day),
+                monthStr: kst.month, dayStr: kst.day, weekday: kst.weekday,
+                hour: kst.hour, minute: kst.minute, second: kst.second
+            };
+        }
+
+        function initDashboard() {
+            const kst = getKSTParts();
+            document.getElementById('todayDisplay').textContent = `${kst.year}-${kst.monthStr}-${kst.dayStr} (${kst.weekday})`;
+
+            // 클라우드 데이터베이스 실시간 감지 (누군가 날짜를 수정하면 실시간 반영됨)
+            safetyRef.on('value', (snapshot) => {
+                const data = snapshot.val();
+                if (data) {
+                    if (data.baseDate) document.getElementById('baseDateInput').value = data.baseDate;
+                    if (data.targetDays) document.getElementById('targetDaysInput').value = data.targetDays;
+                } else {
+                    // 데이터가 없으면 기본값 세팅
+                    document.getElementById('baseDateInput').value = `${kst.year}-01-01`;
+                    document.getElementById('targetDaysInput').value = "365";
+                    updateDataToCloud();
+                }
+                calculateDays();
+            });
+
+            setInterval(updateClock, 1000);
+            updateClock();
+        }
+
+        // 사용자가 날짜/목표를 변경하면 클라우드 DB에 전송
+        function updateDataToCloud() {
+            const baseDateVal = document.getElementById('baseDateInput').value;
+            const targetDaysVal = document.getElementById('targetDaysInput').value;
+
+            safetyRef.set({
+                baseDate: baseDateVal,
+                targetDays: targetDaysVal
+            });
+        }
+
+        // 날짜 및 목표 달성률 계산
+        function calculateDays() {
+            const kst = getKSTParts();
+            const baseDateVal = document.getElementById('baseDateInput').value;
+            const targetDaysVal = parseInt(document.getElementById('targetDaysInput').value) || 1;
+
+            if (baseDateVal) {
+                const [bYear, bMonth, bDay] = baseDateVal.split('-').map(Number);
+                const todayUTC = Date.UTC(kst.year, kst.month - 1, kst.day);
+                const baseUTC = Date.UTC(bYear, bMonth - 1, bDay);
+                
+                const diffTime = todayUTC - baseUTC;
+                const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+
+                const elapsedDays = diffDays >= 0 ? diffDays : 0;
+                document.getElementById('elapsedDaysDisplay').textContent = elapsedDays;
+
+                const progress = ((elapsedDays / targetDaysVal) * 100).toFixed(1);
+                document.getElementById('progressDisplay').textContent = `목표(${targetDaysVal}일) 대비 달성률: ${progress}%`;
+            }
+        }
+
+        function updateClock() {
+            const kst = getKSTParts();
+            document.getElementById('currentTimeDisplay').textContent = `${kst.hour}:${kst.minute}:${kst.second}`;
+        }
+
+        window.onload = initDashboard;
+    </script>
+</body>
+</html>
